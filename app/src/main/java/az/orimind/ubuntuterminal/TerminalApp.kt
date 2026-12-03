@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,7 +148,7 @@ private fun AppHeader(selectedTab: Int, errorCount: Int, running: Boolean, onTab
 @Composable
 private fun TabPill(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(modifier.clickable(onClick = onClick), color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, shape = RoundedCornerShape(10.dp)) {
-        Text(text, Modifier.padding(vertical = 10.dp), color = if (selected) Color.White else TerminalMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+        Text(text, Modifier.padding(vertical = 10.dp).fillMaxWidth(), color = if (selected) Color.White else TerminalMuted, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -158,8 +158,8 @@ private fun TerminalScreen(state: TerminalState, vm: TerminalViewModel, context:
     val listState = rememberLazyListState()
     val lastEntry = state.entries.lastOrNull()
 
-    LaunchedEffect(state.entries.size, lastEntry?.stdout, lastEntry?.stderr) {
-        if (state.entries.isNotEmpty()) listState.animateScrollToItem(state.entries.lastIndex + 1)
+    LaunchedEffect(state.entries.size, lastEntry?.combinedOutput) {
+        if (state.entries.isNotEmpty()) listState.animateScrollToItem(state.entries.size)
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp).imePadding()) {
@@ -222,8 +222,9 @@ private fun TerminalEntryView(entry: TerminalEntry, context: Context) {
         Row(verticalAlignment = Alignment.Top) {
             Text("$ ", color = TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
             Text(entry.command, Modifier.weight(1f), color = Color(0xFFF0F3F6), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            if (entry.exitCode == null) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = TerminalOrange)
-            else Text("${entry.exitCode}", color = if (entry.exitCode == 0) TerminalGreen else TerminalRed, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            val code = entry.exitCode
+            if (code == null) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = TerminalOrange)
+            else Text("$code", color = if (code == 0) TerminalGreen else TerminalRed, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
         }
         AnimatedVisibility(entry.output.isNotBlank()) {
             Text(
@@ -250,7 +251,10 @@ private fun CommandInput(value: String, running: Boolean, onValueChange: (String
         }
         Spacer(Modifier.width(8.dp))
         OutlinedTextField(
-            value, onValueChange, Modifier.weight(1f), singleLine = true,
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
             placeholder = { Text(if (running) "stdin göndər…" else "Komanda yaz…", color = TerminalMuted) },
             leadingIcon = { Text(if (running) ">" else "$", color = if (running) TerminalOrange else TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) },
             colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedBorderColor = TerminalOrange, unfocusedBorderColor = MaterialTheme.colorScheme.outline, cursorColor = TerminalOrange),
