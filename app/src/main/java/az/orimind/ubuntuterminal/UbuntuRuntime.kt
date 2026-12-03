@@ -11,23 +11,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-internal enum class RuntimeMode { ANDROID, UBUNTU }
-
-internal enum class InstallPhase {
-    NOT_INSTALLED, DOWNLOADING, VERIFYING, EXTRACTING, CONFIGURING, READY, FAILED
-}
-
-internal data class UbuntuInstallState(
-    val supported: Boolean,
-    val installed: Boolean,
-    val phase: InstallPhase,
-    val progress: Float? = null,
-    val detail: String = "",
-    val downloadedBytes: Long = 0,
-    val totalBytes: Long = 0,
-    val error: String? = null
-)
-
 /**
  * Owns Ubuntu Base installation and builds commands for the bundled PRoot runtime.
  * Ubuntu is downloaded on demand, verified with SHA-256 and published atomically.
@@ -112,6 +95,7 @@ internal class UbuntuRuntime(private val context: Context) {
                 "Rootfs natamam çıxarıldı"
             }
             publishStaging()
+            prepareRuntimeFiles(rootfs)
             archive.delete()
             update(
                 UbuntuInstallState(
@@ -140,7 +124,7 @@ internal class UbuntuRuntime(private val context: Context) {
     }
 
     fun reset() {
-        check(!rootfs.canonicalPath.isBlank())
+        check(rootfs.canonicalPath.startsWith(base.canonicalPath))
         rootfs.deleteRecursively()
         staging.deleteRecursively()
         backup.deleteRecursively()
@@ -155,7 +139,7 @@ internal class UbuntuRuntime(private val context: Context) {
         workingDirectory: String = "/root"
     ): ProcessBuilder {
         check(installed) { "Ubuntu quraşdırılmayıb" }
-        prepareRuntimeFiles()
+        prepareRuntimeFiles(rootfs)
         val command = mutableListOf(
             proot.absolutePath,
             "--kernel-release=6.2.1-PRoot-Distro",
@@ -241,9 +225,10 @@ internal class UbuntuRuntime(private val context: Context) {
 
     private fun configure(destination: File) {
         val etc = File(destination, "etc").apply { mkdirs() }
-        val resolv = File(etc, "resolv.conf")
-        resolv.delete()
-        resolv.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        File(etc, "resolv.conf").apply {
+            delete()
+            writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        }
         File(etc, "hostname").writeText("ubuntu-android\n")
         File(destination, "root").mkdirs()
         File(destination, "tmp").apply { mkdirs(); setWritable(true, false) }
@@ -251,13 +236,12 @@ internal class UbuntuRuntime(private val context: Context) {
             "\nexport PS1='\\[\\e[38;5;208m\\]root@ubuntu\\[\\e[0m\\]:\\[\\e[34m\\]\\w\\[\\e[0m\\]# '\n" +
                 "export TERM=xterm-256color\n"
         )
-        prepareRuntimeFiles()
     }
 
-    private fun prepareRuntimeFiles() {
+    private fun prepareRuntimeFiles(runtimeRoot: File) {
         localLib.mkdirs()
         tmp.mkdirs()
-        File(rootfs, "tmp").mkdirs()
+        File(runtimeRoot, "tmp").mkdirs()
         val tallocSoname = File(localLib, "libtalloc.so.2")
         if (!tallocSoname.isFile || tallocSoname.length() != bundledTalloc.length()) {
             bundledTalloc.copyTo(tallocSoname, overwrite = true)
