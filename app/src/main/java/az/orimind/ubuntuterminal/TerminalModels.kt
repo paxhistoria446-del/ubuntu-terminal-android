@@ -5,17 +5,12 @@ data class TerminalEntry(
     val command: String,
     val stdout: String = "",
     val stderr: String = "",
+    val combinedOutput: String = "",
     val exitCode: Int? = null,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val output: String
-        get() = buildString {
-            append(stdout)
-            if (stderr.isNotBlank()) {
-                if (isNotEmpty() && !endsWith("\n")) append('\n')
-                append(stderr)
-            }
-        }.trimEnd()
+        get() = combinedOutput.trimEnd()
 }
 
 data class ErrorEntry(

@@ -174,6 +174,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         id = id,
                         command = command,
                         stdout = resolved.absolutePath,
+                        combinedOutput = resolved.absolutePath,
                         exitCode = 0
                     )
                 )
@@ -188,6 +189,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         id = id,
                         command = command,
                         stderr = message,
+                        combinedOutput = message,
                         exitCode = 1
                     )
                 )
@@ -210,8 +212,13 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         _state.update { current ->
             current.copy(entries = current.entries.map { entry ->
                 if (entry.id != id) entry
-                else if (isError) entry.copy(stderr = entry.stderr + text)
-                else entry.copy(stdout = entry.stdout + text)
+                else if (isError) entry.copy(
+                    stderr = entry.stderr + text,
+                    combinedOutput = entry.combinedOutput + text
+                ) else entry.copy(
+                    stdout = entry.stdout + text,
+                    combinedOutput = entry.combinedOutput + text
+                )
             })
         }
     }
