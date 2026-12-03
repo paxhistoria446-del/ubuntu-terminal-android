@@ -8,8 +8,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching { ErrorLogStore(applicationContext).appendCrash(throwable) }
+            previousHandler?.uncaughtException(thread, throwable)
+        }
+
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { UbuntuTerminalTheme { TerminalApp(viewModel()) } }
+        setContent {
+            UbuntuTerminalTheme {
+                TerminalApp(viewModel())
+            }
+        }
     }
 }
