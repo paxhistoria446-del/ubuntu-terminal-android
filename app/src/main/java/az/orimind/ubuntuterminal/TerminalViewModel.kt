@@ -161,7 +161,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         val rawTarget = command.removePrefix("cd").trim().trim('"', '\'')
         val currentDirectory = File(_state.value.workingDirectory)
         val target = when (rawTarget) {
-            "", "~", "$HOME" -> initialDirectory
+            "", "~", "\$HOME" -> initialDirectory
             else -> File(rawTarget).let { if (it.isAbsolute) it else File(currentDirectory, rawTarget) }
         }
         val resolved = runCatching { target.canonicalFile }.getOrDefault(target)

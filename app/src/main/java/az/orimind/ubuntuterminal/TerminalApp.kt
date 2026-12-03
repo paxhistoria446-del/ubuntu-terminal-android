@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +65,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,7 +77,7 @@ private val TerminalPanel = Color(0xFF0D1117)
 
 @Composable
 fun TerminalApp(vm: TerminalViewModel) {
-    val state by vm.state.collectAsStateCompat()
+    val state by vm.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
@@ -98,57 +99,28 @@ fun TerminalApp(vm: TerminalViewModel) {
                 .padding(padding)
                 .navigationBarsPadding()
         ) {
-            if (selectedTab == 0) {
-                TerminalScreen(state, vm, context)
-            } else {
-                ErrorScreen(state, vm, context)
-            }
+            if (selectedTab == 0) TerminalScreen(state, vm, context)
+            else ErrorScreen(state, vm, context)
         }
     }
 }
 
 @Composable
-private fun AppHeader(
-    selectedTab: Int,
-    errorCount: Int,
-    running: Boolean,
-    onTabSelected: (Int) -> Unit
-) {
+private fun AppHeader(selectedTab: Int, errorCount: Int, running: Boolean, onTabSelected: (Int) -> Unit) {
     Column(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = TerminalOrange
-            ) {
+            Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = TerminalOrange) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = ">_",
-                        color = Color(0xFF160B07),
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 17.sp
-                    )
+                    Text(">_", color = Color(0xFF160B07), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(
-                    "Ubuntu Terminal",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Android local shell · v0.2",
-                    color = TerminalMuted,
-                    style = MaterialTheme.typography.labelMedium
-                )
+                Text("Ubuntu Terminal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Android local shell · v0.2", color = TerminalMuted, style = MaterialTheme.typography.labelMedium)
             }
             Spacer(Modifier.weight(1f))
             Surface(
@@ -156,39 +128,18 @@ private fun AppHeader(
                 color = if (running) Color(0xFF342B16) else Color(0xFF15291D),
                 border = BorderStroke(1.dp, if (running) Color(0xFFD29922) else Color(0xFF2D6A3D))
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .background(if (running) Color(0xFFE3B341) else TerminalGreen, CircleShape)
-                    )
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).background(if (running) Color(0xFFE3B341) else TerminalGreen, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (running) "İŞLƏYİR" else "HAZIR",
-                        color = if (running) Color(0xFFE3B341) else TerminalGreen,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(if (running) "İŞLƏYİR" else "HAZIR", color = if (running) Color(0xFFE3B341) else TerminalGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-
         Spacer(Modifier.height(16.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(14.dp)
-        ) {
+        Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp)) {
             Row(Modifier.padding(4.dp)) {
                 TabPill("Terminal", selectedTab == 0, Modifier.weight(1f)) { onTabSelected(0) }
-                TabPill(
-                    if (errorCount == 0) "Xəta jurnalı" else "Xəta jurnalı · $errorCount",
-                    selectedTab == 1,
-                    Modifier.weight(1f)
-                ) { onTabSelected(1) }
+                TabPill(if (errorCount == 0) "Xəta jurnalı" else "Xəta jurnalı · $errorCount", selectedTab == 1, Modifier.weight(1f)) { onTabSelected(1) }
             }
         }
     }
@@ -196,28 +147,13 @@ private fun AppHeader(
 
 @Composable
 private fun TabPill(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(vertical = 10.dp),
-            color = if (selected) Color.White else TerminalMuted,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            style = MaterialTheme.typography.labelLarge
-        )
+    Surface(modifier.clickable(onClick = onClick), color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, shape = RoundedCornerShape(10.dp)) {
+        Text(text, Modifier.padding(vertical = 10.dp), color = if (selected) Color.White else TerminalMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
-private fun TerminalScreen(
-    state: TerminalState,
-    vm: TerminalViewModel,
-    context: Context
-) {
+private fun TerminalScreen(state: TerminalState, vm: TerminalViewModel, context: Context) {
     var command by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val lastEntry = state.entries.lastOrNull()
@@ -226,61 +162,31 @@ private fun TerminalScreen(
         if (state.entries.isNotEmpty()) listState.animateScrollToItem(state.entries.lastIndex + 1)
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .imePadding()
-    ) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp).imePadding()) {
         Surface(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = TerminalPanel,
+            Modifier.weight(1f).fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp), color = TerminalPanel,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Column {
-                TerminalToolbar(
-                    path = compactPath(state.workingDirectory, context),
-                    running = state.running,
-                    onClear = vm::clearTerminal,
-                    onStop = vm::stopCommand
-                )
+                TerminalToolbar(compactPath(state.workingDirectory, context), state.running, vm::clearTerminal, vm::stopCommand)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
                         Column(Modifier.padding(top = 14.dp)) {
-                            Text(
-                                "Ubuntu Terminal v0.2",
-                                color = TerminalGreen,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Lokal Android shell hazırdır. pwd, ls -la, id və uname -a sına.",
-                                color = TerminalMuted,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp
-                            )
+                            Text("Ubuntu Terminal v0.2", color = TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            Text("Lokal Android shell hazırdır. pwd, ls -la, id və uname -a sına.", color = TerminalMuted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
                         }
                     }
-                    items(state.entries, key = { it.id }) { entry ->
-                        TerminalEntryView(entry, context)
-                    }
+                    items(state.entries, key = { it.id }) { TerminalEntryView(it, context) }
                     item { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
-
         Spacer(Modifier.height(10.dp))
         CommandInput(
             value = command,
@@ -288,12 +194,7 @@ private fun TerminalScreen(
             onValueChange = { command = it },
             onPrevious = { command = vm.previousCommand() },
             onNext = { command = vm.nextCommand() },
-            onSubmit = {
-                if (command.isNotBlank()) {
-                    vm.execute(command)
-                    command = ""
-                }
-            }
+            onSubmit = { if (command.isNotBlank()) { vm.execute(command); command = "" } }
         )
         Spacer(Modifier.height(8.dp))
     }
@@ -301,34 +202,16 @@ private fun TerminalScreen(
 
 @Composable
 private fun TerminalToolbar(path: String, running: Boolean, onClear: () -> Unit, onStop: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(9.dp).background(Color(0xFFFF5F56), CircleShape))
             Box(Modifier.size(9.dp).background(Color(0xFFFFBD2E), CircleShape))
             Box(Modifier.size(9.dp).background(Color(0xFF27C93F), CircleShape))
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            path,
-            modifier = Modifier.weight(1f),
-            color = TerminalMuted,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (running) {
-            TextButton(onClick = onStop, colors = ButtonDefaults.textButtonColors(contentColor = TerminalRed)) {
-                Text("Dayandır", fontWeight = FontWeight.Bold)
-            }
-        } else {
-            TextButton(onClick = onClear) { Text("Təmizlə") }
-        }
+        Text(path, Modifier.weight(1f), color = TerminalMuted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (running) TextButton(onClick = onStop, colors = ButtonDefaults.textButtonColors(contentColor = TerminalRed)) { Text("Dayandır", fontWeight = FontWeight.Bold) }
+        else TextButton(onClick = onClear) { Text("Təmizlə") }
     }
 }
 
@@ -338,59 +221,28 @@ private fun TerminalEntryView(entry: TerminalEntry, context: Context) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Top) {
             Text("$ ", color = TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-            Text(
-                entry.command,
-                modifier = Modifier.weight(1f),
-                color = Color(0xFFF0F3F6),
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp
-            )
-            if (entry.exitCode == null) {
-                CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = TerminalOrange)
-            } else {
-                Text(
-                    "${entry.exitCode}",
-                    color = if (entry.exitCode == 0) TerminalGreen else TerminalRed,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp
-                )
-            }
+            Text(entry.command, Modifier.weight(1f), color = Color(0xFFF0F3F6), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            if (entry.exitCode == null) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = TerminalOrange)
+            else Text("${entry.exitCode}", color = if (entry.exitCode == 0) TerminalGreen else TerminalRed, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
         }
         AnimatedVisibility(entry.output.isNotBlank()) {
             Text(
                 entry.output,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 5.dp)
-                    .clickable {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Terminal çıxışı", entry.output))
-                        Toast.makeText(context, "Çıxış kopyalandı", Toast.LENGTH_SHORT).show()
-                    },
+                Modifier.fillMaxWidth().padding(top = 5.dp).clickable {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Terminal çıxışı", entry.output))
+                    Toast.makeText(context, "Çıxış kopyalandı", Toast.LENGTH_SHORT).show()
+                },
                 color = if ((entry.exitCode ?: 0) == 0 && entry.stderr.isBlank()) Color(0xFFCAD1D9) else TerminalRed,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
+                fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp
             )
         }
     }
 }
 
 @Composable
-private fun CommandInput(
-    value: String,
-    running: Boolean,
-    onValueChange: (String) -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onSubmit: () -> Unit
-) {
+private fun CommandInput(value: String, running: Boolean, onValueChange: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onSubmit: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Row {
                 TextButton(onClick = onPrevious, modifier = Modifier.width(42.dp)) { Text("↑", fontSize = 18.sp) }
                 TextButton(onClick = onNext, modifier = Modifier.width(42.dp)) { Text("↓", fontSize = 18.sp) }
@@ -398,38 +250,16 @@ private fun CommandInput(
         }
         Spacer(Modifier.width(8.dp))
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.weight(1f),
-            singleLine = true,
+            value, onValueChange, Modifier.weight(1f), singleLine = true,
             placeholder = { Text(if (running) "stdin göndər…" else "Komanda yaz…", color = TerminalMuted) },
-            leadingIcon = {
-                Text(
-                    if (running) ">" else "$",
-                    color = if (running) TerminalOrange else TerminalGreen,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedBorderColor = TerminalOrange,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                cursorColor = TerminalOrange
-            ),
+            leadingIcon = { Text(if (running) ">" else "$", color = if (running) TerminalOrange else TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) },
+            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedBorderColor = TerminalOrange, unfocusedBorderColor = MaterialTheme.colorScheme.outline, cursorColor = TerminalOrange),
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { onSubmit() })
         )
         Spacer(Modifier.width(8.dp))
-        Button(
-            onClick = onSubmit,
-            enabled = value.isNotBlank(),
-            modifier = Modifier.height(56.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TerminalOrange)
-        ) {
+        Button(onClick = onSubmit, enabled = value.isNotBlank(), modifier = Modifier.height(56.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = TerminalOrange)) {
             Text(if (running) "Göndər" else "İcra", fontWeight = FontWeight.Bold)
         }
     }
@@ -438,11 +268,7 @@ private fun CommandInput(
 @Composable
 private fun ErrorScreen(state: TerminalState, vm: TerminalViewModel, context: Context) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-    ) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Diaqnostika", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -450,8 +276,7 @@ private fun ErrorScreen(state: TerminalState, vm: TerminalViewModel, context: Co
             }
             if (state.errors.isNotEmpty()) {
                 OutlinedButton(onClick = {
-                    val all = state.errors.joinToString("\n\n") { errorText(it) }
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Xəta jurnalı", all))
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Xəta jurnalı", state.errors.joinToString("\n\n") { errorText(it) }))
                     Toast.makeText(context, "Bütün xətalar kopyalandı", Toast.LENGTH_SHORT).show()
                 }) { Text("Hamısını kopyala") }
                 Spacer(Modifier.width(6.dp))
@@ -459,19 +284,11 @@ private fun ErrorScreen(state: TerminalState, vm: TerminalViewModel, context: Co
             }
         }
         Spacer(Modifier.height(12.dp))
-
         if (state.errors.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = TerminalPanel,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
+            Surface(Modifier.fillMaxSize(), color = TerminalPanel, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Box(contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Surface(shape = CircleShape, color = Color(0xFF15291D)) {
-                            Text("✓", modifier = Modifier.padding(16.dp), color = TerminalGreen, fontSize = 26.sp)
-                        }
+                        Surface(shape = CircleShape, color = Color(0xFF15291D)) { Text("✓", Modifier.padding(16.dp), color = TerminalGreen, fontSize = 26.sp) }
                         Spacer(Modifier.height(12.dp))
                         Text("Xəta yoxdur", fontWeight = FontWeight.Bold)
                         Text("Yeni xətalar burada görünəcək", color = TerminalMuted, style = MaterialTheme.typography.bodySmall)
@@ -494,45 +311,20 @@ private fun ErrorScreen(state: TerminalState, vm: TerminalViewModel, context: Co
 
 @Composable
 private fun ErrorCard(error: ErrorEntry, onCopy: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171216)),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFF4A2528))
-    ) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171216)), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF4A2528))) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = Color(0xFF3B1D21), shape = RoundedCornerShape(7.dp)) {
-                    Text(
-                        if (error.type == "CRASH") "CRASH" else "EXIT ${error.exitCode}",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = TerminalRed,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(if (error.type == "CRASH") "CRASH" else "EXIT ${error.exitCode}", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = TerminalRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(formatTime(error.timestamp), color = TerminalMuted, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onCopy) { Text("Kopyala") }
             }
-            Text(
-                error.command,
-                color = Color.White,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
+            Text(error.command, color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Spacer(Modifier.height(7.dp))
-            Text(
-                error.message,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                color = Color(0xFFFFB4AB),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
+            Text(error.message, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), color = Color(0xFFFFB4AB), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
         }
     }
 }
@@ -545,9 +337,4 @@ private fun compactPath(path: String, context: Context): String {
 private fun errorText(error: ErrorEntry): String =
     "Növ: ${error.type}\nTarix: ${formatTime(error.timestamp)}\nKomanda: ${error.command}\nExit: ${error.exitCode}\n${error.message}"
 
-private fun formatTime(time: Long): String =
-    SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(time))
-
-@Composable
-private fun <T> StateFlow<T>.collectAsStateCompat() =
-    androidx.compose.runtime.collectAsState(initial = value)
+private fun formatTime(time: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(time))
