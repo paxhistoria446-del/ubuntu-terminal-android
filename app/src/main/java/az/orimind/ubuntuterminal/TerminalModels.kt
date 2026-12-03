@@ -1,5 +1,22 @@
 package az.orimind.ubuntuterminal
 
+enum class RuntimeMode { ANDROID, UBUNTU }
+
+enum class InstallPhase {
+    NOT_INSTALLED, DOWNLOADING, VERIFYING, EXTRACTING, CONFIGURING, READY, FAILED
+}
+
+data class UbuntuInstallState(
+    val supported: Boolean,
+    val installed: Boolean,
+    val phase: InstallPhase,
+    val progress: Float? = null,
+    val detail: String = "",
+    val downloadedBytes: Long = 0,
+    val totalBytes: Long = 0,
+    val error: String? = null
+)
+
 data class TerminalEntry(
     val id: Long,
     val command: String,
@@ -9,8 +26,7 @@ data class TerminalEntry(
     val exitCode: Int? = null,
     val timestamp: Long = System.currentTimeMillis()
 ) {
-    val output: String
-        get() = combinedOutput.trimEnd()
+    val output: String get() = combinedOutput.trimEnd()
 }
 
 data class ErrorEntry(
@@ -29,5 +45,11 @@ data class TerminalState(
     val running: Boolean = false,
     val activeCommandId: Long? = null,
     val workingDirectory: String = "",
+    val runtimeMode: RuntimeMode = RuntimeMode.ANDROID,
+    val ubuntu: UbuntuInstallState = UbuntuInstallState(
+        supported = false,
+        installed = false,
+        phase = InstallPhase.NOT_INSTALLED
+    ),
     val sessionMessage: String = "Hazırdır"
 )
