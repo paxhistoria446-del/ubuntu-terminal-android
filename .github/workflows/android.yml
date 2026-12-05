@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/ubuntu-proot-mvp]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK components (SDK preinstalled on runner)
+      - name: Install Android SDK components
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -32,6 +32,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
+      - name: Fetch pinned PRoot arm64 runtime
+        run: bash scripts/fetch-proot-runtime.sh
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
@@ -46,14 +49,14 @@ jobs:
           path: ubuntu-terminal-debug.apk
           if-no-files-found: error
 
-      - name: Publish to "latest" Release
+      - name: Publish to latest Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build
+          name: Latest Ubuntu Terminal APK
           body: |
-            Avtomatik build. Commit: ${{ github.sha }}
-            Telefonda birbaşa yükləmək üçün aşağıdakı ubuntu-terminal-debug.apk faylını endirin.
+            Latest successful debug build from main.
+            Ubuntu 24.04 Base is downloaded and SHA-256 verified on first install.
           prerelease: true
           files: ubuntu-terminal-debug.apk

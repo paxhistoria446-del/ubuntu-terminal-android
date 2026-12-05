@@ -11,14 +11,19 @@ android {
     defaultConfig {
         applicationId = "az.orimind.ubuntuterminal"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        // PRoot must run guest loaders on Android. This APK is distributed outside Play.
+        targetSdk = 28
+        versionCode = 4
+        versionName = "0.3.0"
+        ndk { abiFilters += "arm64-v8a" }
     }
+
+    lint { disable += "ExpiredTargetSdkVersion" }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -27,12 +32,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
+    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
 }
 
 dependencies {

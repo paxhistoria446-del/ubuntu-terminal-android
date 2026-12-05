@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,6 +75,7 @@ private val TerminalOrange = Color(0xFFFF6B35)
 private val TerminalRed = Color(0xFFFF7B72)
 private val TerminalMuted = Color(0xFF8B949E)
 private val TerminalPanel = Color(0xFF0D1117)
+private val UbuntuPurple = Color(0xFF772953)
 
 @Composable
 fun TerminalApp(vm: TerminalViewModel) {
@@ -88,16 +90,14 @@ fun TerminalApp(vm: TerminalViewModel) {
             AppHeader(
                 selectedTab = selectedTab,
                 errorCount = state.errors.size,
-                running = state.running,
-                onTabSelected = { selectedTab = it }
+                state = state,
+                onTabSelected = { selectedTab = it },
+                onRuntimeSelected = vm::switchRuntime
             )
         }
     ) { padding ->
         Box(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .navigationBarsPadding()
+            Modifier.fillMaxSize().padding(padding).navigationBarsPadding()
         ) {
             if (selectedTab == 0) TerminalScreen(state, vm, context)
             else ErrorScreen(state, vm, context)
@@ -106,13 +106,19 @@ fun TerminalApp(vm: TerminalViewModel) {
 }
 
 @Composable
-private fun AppHeader(selectedTab: Int, errorCount: Int, running: Boolean, onTabSelected: (Int) -> Unit) {
+private fun AppHeader(
+    selectedTab: Int,
+    errorCount: Int,
+    state: TerminalState,
+    onTabSelected: (Int) -> Unit,
+    onRuntimeSelected: (RuntimeMode) -> Unit
+) {
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
             .statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = TerminalOrange) {
+            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = TerminalOrange) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(">_", color = Color(0xFF160B07), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 }
@@ -120,28 +126,64 @@ private fun AppHeader(selectedTab: Int, errorCount: Int, running: Boolean, onTab
             Spacer(Modifier.width(12.dp))
             Column {
                 Text("Ubuntu Terminal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Android local shell · v0.2", color = TerminalMuted, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (state.runtimeMode == RuntimeMode.UBUNTU) "Ubuntu 24.04 · PRoot" else "Android local shell · v0.3",
+                    color = TerminalMuted,
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
             Spacer(Modifier.weight(1f))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (running) Color(0xFF342B16) else Color(0xFF15291D),
-                border = BorderStroke(1.dp, if (running) Color(0xFFD29922) else Color(0xFF2D6A3D))
-            ) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).background(if (running) Color(0xFFE3B341) else TerminalGreen, CircleShape))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (running) "İŞLƏYİR" else "HAZIR", color = if (running) Color(0xFFE3B341) else TerminalGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            StatusBadge(state.running, state.ubuntu.phase)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        RuntimeSelector(state, onRuntimeSelected)
+        Spacer(Modifier.height(10.dp))
         Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp)) {
             Row(Modifier.padding(4.dp)) {
                 TabPill("Terminal", selectedTab == 0, Modifier.weight(1f)) { onTabSelected(0) }
                 TabPill(if (errorCount == 0) "Xəta jurnalı" else "Xəta jurnalı · $errorCount", selectedTab == 1, Modifier.weight(1f)) { onTabSelected(1) }
             }
         }
+    }
+}
+
+@Composable
+private fun StatusBadge(running: Boolean, installPhase: InstallPhase) {
+    val installing = installPhase in setOf(InstallPhase.DOWNLOADING, InstallPhase.VERIFYING, InstallPhase.EXTRACTING, InstallPhase.CONFIGURING)
+    val label = when { installing -> "QURULUR"; running -> "İŞLƏYİR"; else -> "HAZIR" }
+    val color = if (installing || running) Color(0xFFE3B341) else TerminalGreen
+    Surface(shape = RoundedCornerShape(50), color = if (installing || running) Color(0xFF342B16) else Color(0xFF15291D), border = BorderStroke(1.dp, color.copy(alpha = .45f))) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(color, CircleShape))
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun RuntimeSelector(state: TerminalState, onSelected: (RuntimeMode) -> Unit) {
+    Surface(color = Color(0xFF11151C), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Row(Modifier.fillMaxWidth().padding(4.dp)) {
+            RuntimePill("Android shell", state.runtimeMode == RuntimeMode.ANDROID, true, Modifier.weight(1f)) { onSelected(RuntimeMode.ANDROID) }
+            RuntimePill(
+                if (state.ubuntu.installed) "Ubuntu 24.04" else "Ubuntu · qurulmayıb",
+                state.runtimeMode == RuntimeMode.UBUNTU,
+                state.ubuntu.installed,
+                Modifier.weight(1f)
+            ) { onSelected(RuntimeMode.UBUNTU) }
+        }
+    }
+}
+
+@Composable
+private fun RuntimePill(text: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        color = if (selected) if (text.startsWith("Ubuntu")) UbuntuPurple else Color(0xFF243042) else Color.Transparent,
+        shape = RoundedCornerShape(9.dp)
+    ) {
+        Text(text, Modifier.padding(vertical = 8.dp).fillMaxWidth(), color = if (enabled) Color.White else TerminalMuted, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
     }
 }
 
@@ -163,13 +205,19 @@ private fun TerminalScreen(state: TerminalState, vm: TerminalViewModel, context:
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp).imePadding()) {
+        if (!state.ubuntu.installed || state.ubuntu.phase == InstallPhase.FAILED) {
+            UbuntuInstallCard(state.ubuntu, vm::installUbuntu, vm::cancelUbuntuInstall)
+            Spacer(Modifier.height(10.dp))
+        } else if (state.runtimeMode == RuntimeMode.UBUNTU) {
+            UbuntuReadyStrip(vm::resetUbuntu)
+            Spacer(Modifier.height(10.dp))
+        }
         Surface(
-            Modifier.weight(1f).fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp), color = TerminalPanel,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+            color = TerminalPanel, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Column {
-                TerminalToolbar(compactPath(state.workingDirectory, context), state.running, vm::clearTerminal, vm::stopCommand)
+                TerminalToolbar(compactPath(state.workingDirectory, context, state.runtimeMode), state.running, vm::clearTerminal, vm::stopCommand)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 LazyColumn(
                     state = listState,
@@ -178,8 +226,15 @@ private fun TerminalScreen(state: TerminalState, vm: TerminalViewModel, context:
                 ) {
                     item {
                         Column(Modifier.padding(top = 14.dp)) {
-                            Text("Ubuntu Terminal v0.2", color = TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                            Text("Lokal Android shell hazırdır. pwd, ls -la, id və uname -a sına.", color = TerminalMuted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
+                            Text(
+                                if (state.runtimeMode == RuntimeMode.UBUNTU) "Ubuntu 24.04.5 LTS · PRoot" else "Android Terminal v0.3",
+                                color = TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (state.runtimeMode == RuntimeMode.UBUNTU) "apt, bash və Ubuntu paketləri hazırdır. systemd və Docker dəstəklənmir."
+                                else "Android shell hazırdır. Ubuntu-nu yuxarıdakı kartdan quraşdıra bilərsən.",
+                                color = TerminalMuted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp
+                            )
                         }
                     }
                     items(state.entries, key = { it.id }) { TerminalEntryView(it, context) }
@@ -197,6 +252,57 @@ private fun TerminalScreen(state: TerminalState, vm: TerminalViewModel, context:
             onSubmit = { if (command.isNotBlank()) { vm.execute(command); command = "" } }
         )
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun UbuntuInstallCard(ubuntu: UbuntuInstallState, onInstall: () -> Unit, onCancel: () -> Unit) {
+    val installing = ubuntu.phase in setOf(InstallPhase.DOWNLOADING, InstallPhase.VERIFYING, InstallPhase.EXTRACTING, InstallPhase.CONFIGURING)
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF21141C)), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF5B3149))) {
+        Column(Modifier.padding(15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(38.dp), shape = RoundedCornerShape(11.dp), color = UbuntuPurple) {
+                    Box(contentAlignment = Alignment.Center) { Text("U", color = Color.White, fontWeight = FontWeight.Black) }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Ubuntu 24.04.5 LTS", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(ubuntu.detail.ifBlank { "Rootfs ilk açılışda endiriləcək" }, color = Color(0xFFC8AFC0), fontSize = 12.sp)
+                }
+                if (installing) TextButton(onClick = onCancel) { Text("Dayandır", color = TerminalRed) }
+                else Button(onClick = onInstall, enabled = ubuntu.supported, colors = ButtonDefaults.buttonColors(containerColor = TerminalOrange)) { Text(if (ubuntu.phase == InstallPhase.FAILED) "Yenidən" else "Quraşdır") }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (installing) {
+                if (ubuntu.progress != null) LinearProgressIndicator(progress = { ubuntu.progress }, modifier = Modifier.fillMaxWidth(), color = TerminalOrange, trackColor = Color(0xFF4B303D))
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = TerminalOrange, trackColor = Color(0xFF4B303D))
+                Spacer(Modifier.height(7.dp))
+                Text(progressText(ubuntu), color = Color(0xFFC8AFC0), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            } else {
+                Text(
+                    if (ubuntu.supported) "Təxminən 30 MB endirmə, açıldıqdan sonra 100–200+ MB. Wi-Fi tövsiyə olunur."
+                    else "Bu cihaz dəstəklənmir. Hazırkı build arm64-v8a üçündür.",
+                    color = TerminalMuted, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+            if (ubuntu.phase == InstallPhase.FAILED) {
+                Spacer(Modifier.height(7.dp))
+                Text(ubuntu.error?.lineSequence()?.firstOrNull() ?: "Naməlum quraşdırma xətası", color = TerminalRed, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UbuntuReadyStrip(onReset: () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), color = Color(0xFF15291D), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF2D6A3D))) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("✓", color = TerminalGreen, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Text("Ubuntu hazırdır", color = TerminalGreen, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onReset) { Text("Ubuntu-nu sil", color = TerminalMuted, fontSize = 11.sp) }
+        }
     }
 }
 
@@ -251,16 +357,11 @@ private fun CommandInput(value: String, running: Boolean, onValueChange: (String
         }
         Spacer(Modifier.width(8.dp))
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.weight(1f),
-            singleLine = true,
+            value = value, onValueChange = onValueChange, modifier = Modifier.weight(1f), singleLine = true,
             placeholder = { Text(if (running) "stdin göndər…" else "Komanda yaz…", color = TerminalMuted) },
             leadingIcon = { Text(if (running) ">" else "$", color = if (running) TerminalOrange else TerminalGreen, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) },
             colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedBorderColor = TerminalOrange, unfocusedBorderColor = MaterialTheme.colorScheme.outline, cursorColor = TerminalOrange),
-            shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { onSubmit() })
+            shape = RoundedCornerShape(14.dp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSubmit() })
         )
         Spacer(Modifier.width(8.dp))
         Button(onClick = onSubmit, enabled = value.isNotBlank(), modifier = Modifier.height(56.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = TerminalOrange)) {
@@ -276,7 +377,7 @@ private fun ErrorScreen(state: TerminalState, vm: TerminalViewModel, context: Co
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Diaqnostika", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Komanda, stderr və tətbiq çökmələri saxlanılır", color = TerminalMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Komanda, PRoot, quraşdırma və tətbiq xətaları saxlanılır", color = TerminalMuted, style = MaterialTheme.typography.bodySmall)
             }
             if (state.errors.isNotEmpty()) {
                 OutlinedButton(onClick = {
@@ -319,7 +420,7 @@ private fun ErrorCard(error: ErrorEntry, onCopy: () -> Unit) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = Color(0xFF3B1D21), shape = RoundedCornerShape(7.dp)) {
-                    Text(if (error.type == "CRASH") "CRASH" else "EXIT ${error.exitCode}", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = TerminalRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(if (error.type == "COMMAND") "EXIT ${error.exitCode}" else error.type, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = TerminalRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(formatTime(error.timestamp), color = TerminalMuted, fontSize = 11.sp)
@@ -333,9 +434,22 @@ private fun ErrorCard(error: ErrorEntry, onCopy: () -> Unit) {
     }
 }
 
-private fun compactPath(path: String, context: Context): String {
+private fun compactPath(path: String, context: Context, mode: RuntimeMode): String {
+    if (mode == RuntimeMode.UBUNTU) return if (path.startsWith("/root")) "~" + path.removePrefix("/root") else path
     val home = context.filesDir.absolutePath
     return if (path.startsWith(home)) "~" + path.removePrefix(home) else path
+}
+
+private fun progressText(state: UbuntuInstallState): String {
+    val percent = state.progress?.let { " · ${(it * 100).toInt()}%" }.orEmpty()
+    val bytes = if (state.totalBytes > 0) " · ${formatBytes(state.downloadedBytes)} / ${formatBytes(state.totalBytes)}" else ""
+    return "${state.detail}$percent$bytes"
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024 * 1024 -> "%.1f MB".format(Locale.US, bytes / 1024.0 / 1024.0)
+    bytes >= 1024 -> "%.0f KB".format(Locale.US, bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 private fun errorText(error: ErrorEntry): String =
