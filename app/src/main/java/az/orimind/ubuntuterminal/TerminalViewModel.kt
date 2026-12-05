@@ -48,10 +48,10 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         runtimeMode = RuntimeMode.UBUNTU,
                         workingDirectory = "/root",
                         ubuntu = ubuntuRuntime.state(),
-                        sessionMessage = "Ubuntu hazırdır"
+                        sessionMessage = "Ubuntu və əsas alətlər hazırdır"
                     )
                 }
-                addSystemEntry("Ubuntu 24.04.5 LTS quraşdırıldı. Terminal Ubuntu rejiminə keçirildi.")
+                addSystemEntry("Ubuntu 24.04.5 LTS hazırdır. curl, Python, pip, Git və OpenSSH quraşdırılıb.")
             } catch (throwable: Throwable) {
                 if (throwable is kotlinx.coroutines.CancellationException) {
                     _state.update {
@@ -115,6 +115,10 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             sendInput(command)
             return
         }
+        if (looksLikeShellDiagnostic(command)) {
+            addSystemEntry("Bu mətn shell xəta çıxışıdır, icra edilə bilən komanda deyil. Yalnız prompt-dan sonra yazdığın komandanı daxil et.")
+            return
+        }
         if (command == "clear") {
             clearTerminal()
             rememberCommand(command)
@@ -126,9 +130,19 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
-        val mode = _state.value.runtimeMode
+        var mode = _state.value.runtimeMode
+        if (mode == RuntimeMode.ANDROID && ubuntuRuntime.installed && isUbuntuCommand(command)) {
+            mode = RuntimeMode.UBUNTU
+            _state.update {
+                it.copy(
+                    runtimeMode = RuntimeMode.UBUNTU,
+                    workingDirectory = "/root",
+                    sessionMessage = "Komanda Ubuntu rejiminə yönləndirildi"
+                )
+            }
+        }
         if (mode == RuntimeMode.UBUNTU && !ubuntuRuntime.installed) {
-            addSystemEntry("Ubuntu quraşdırılmayıb. Əvvəl quraşdırma kartındakı düyməni bas.", isError = true)
+            addSystemEntry("Ubuntu tam quraşdırılmayıb. Quraşdırma kartında 'Tamamla' düyməsini bas.", isError = true)
             return
         }
 
@@ -148,7 +162,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             try {
                 val processBuilder = if (mode == RuntimeMode.UBUNTU) {
                     ubuntuRuntime.processBuilder(
-                        guestArgv = listOf("/bin/bash", "-lc", command),
+                        guestArgv = listOf("/bin/bash", "-lc", "set -o pipefail\n$command"),
                         workingDirectory = _state.value.workingDirectory
                     )
                 } else {
@@ -331,12 +345,29 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             )
         }
         val entry = finalEntry ?: return
-        if (exitCode != 0 || entry.stderr.isNotBlank()) {
+        // stderr can contain warnings and progress from successful tools. It is
+        // an error only when the process itself reports a non-zero exit code.
+        if (exitCode != 0) {
             val message = entry.stderr.trim().ifBlank {
                 entry.stdout.trim().ifBlank { "Komanda $exitCode kodu ilə dayandı" }
             }
             addError(ErrorEntry(command = command, message = message, exitCode = exitCode))
         }
+    }
+
+    private fun isUbuntuCommand(command: String): Boolean {
+        val first = command.substringBefore(' ').substringAfterLast('/').lowercase()
+        return first in setOf(
+            "apt", "apt-get", "dpkg", "pip", "pip3", "python", "python3",
+            "curl", "wget", "git", "ssh", "bash", "opencode"
+        ) || command.contains("| bash") || command.contains("| sh")
+    }
+
+    private fun looksLikeShellDiagnostic(command: String): Boolean {
+        val text = command.trimStart()
+        return text.startsWith("/bin/bash:") || text.startsWith("bash:") ||
+            text.startsWith("/bin/sh:") || text.startsWith("sh:") ||
+            text.startsWith("proot info:") || text.startsWith("*** stack smashing detected ***")
     }
 
     private fun addSystemEntry(message: String, isError: Boolean = false) {
