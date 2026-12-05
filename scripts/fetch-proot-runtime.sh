@@ -30,9 +30,11 @@ download_deb() {
   local sha256="$3"
   local output="$WORK/$label.deb"
 
-  echo "Downloading $label from $url"
+  # This function is used in command substitution. Keep stdout reserved for
+  # the resulting file path and send all progress/check output to stderr.
+  echo "Downloading $label from $url" >&2
   curl --fail --location --retry 3 --retry-delay 2 --silent --show-error "$url" -o "$output"
-  printf '%s  %s\n' "$sha256" "$output" | sha256sum --check --strict
+  printf '%s  %s\n' "$sha256" "$output" | sha256sum --check --strict >&2
   echo "$output"
 }
 
